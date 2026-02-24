@@ -1,0 +1,318 @@
+resource "azurerm_resource_group" "rg" {
+  name     = "project_consulting_rg"
+  location = "North Europe"
+
+  tags = {
+    environment  = var.environment
+    project_name = var.project_name
+  }
+}
+
+#############################
+#######    Network    #######
+#############################
+resource "azurerm_virtual_network" "vnet" {
+  name                = "project-consulting-vnet"
+  location            = azurerm_resource_group.rg.location
+  resource_group_name = azurerm_resource_group.rg.name
+  address_space       = ["10.0.0.0/16"]
+
+  tags = azurerm_resource_group.rg.tags
+}
+
+#### Network Security Groups
+resource "azurerm_network_security_group" "apim-nsg" {
+  name                = "apim-nsg"
+  location            = azurerm_resource_group.rg.location
+  resource_group_name = azurerm_resource_group.rg.name
+
+  # TODO: read azure documentation for security rules and add more rules as needed
+  security_rule {
+    name                       = "apim-nsg-rule"
+    priority                   = 100
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_range     = "*"
+    source_address_prefix      = "*"
+    destination_address_prefix = "*"
+  }
+
+  tags = azurerm_resource_group.rg.tags
+}
+
+resource "azurerm_network_security_group" "function-nsg" {
+  name                = "function-nsg"
+  location            = azurerm_resource_group.rg.location
+  resource_group_name = azurerm_resource_group.rg.name
+
+  # TODO: read azure documentation for security rules and add more rules as needed
+  security_rule {
+    name                       = "function-nsg-rule"
+    priority                   = 100
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_range     = "*"
+    source_address_prefix      = "*"
+    destination_address_prefix = "*"
+  }
+
+  tags = azurerm_resource_group.rg.tags
+}
+
+resource "azurerm_network_security_group" "db-nsg" {
+  name                = "db-nsg"
+  location            = azurerm_resource_group.rg.location
+  resource_group_name = azurerm_resource_group.rg.name
+
+  # TODO: read azure documentation for security rules and add more rules as needed
+  security_rule {
+    name                       = "db-nsg-rule"
+    priority                   = 100
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_range     = "*"
+    source_address_prefix      = "*"
+    destination_address_prefix = "*"
+  }
+
+  tags = azurerm_resource_group.rg.tags
+}
+
+resource "azurerm_network_security_group" "df-nsg" {
+  name                = "df-nsg"
+  location            = azurerm_resource_group.rg.location
+  resource_group_name = azurerm_resource_group.rg.name
+
+  # TODO: read azure documentation for security rules and add more rules as needed
+  security_rule {
+    name                       = "df-nsg-rule"
+    priority                   = 100
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_range     = "*"
+    source_address_prefix      = "*"
+    destination_address_prefix = "*"
+  }
+
+  tags = azurerm_resource_group.rg.tags
+}
+
+#### Subnets
+resource "azurerm_subnet" "function_subnet" {
+  name                 = "function-subnet"
+  resource_group_name  = azurerm_resource_group.rg.name
+  virtual_network_name = azurerm_virtual_network.vnet.name
+  address_prefixes     = ["10.0.1.0/24"]
+}
+
+resource "azurerm_subnet" "apim_subnet" {
+  name                 = "apim-subnet"
+  resource_group_name  = azurerm_resource_group.rg.name
+  virtual_network_name = azurerm_virtual_network.vnet.name
+  address_prefixes     = ["10.0.2.0/24"]
+}
+
+resource "azurerm_subnet" "db_subnet" {
+  name                 = "db-subnet"
+  resource_group_name  = azurerm_resource_group.rg.name
+  virtual_network_name = azurerm_virtual_network.vnet.name
+  address_prefixes     = ["10.0.3.0/24"]
+}
+
+resource "azurerm_subnet" "df_subnet" {
+  name                 = "df-subnet"
+  resource_group_name  = azurerm_resource_group.rg.name
+  virtual_network_name = azurerm_virtual_network.vnet.name
+  address_prefixes     = ["10.0.4.0/24"]
+}
+
+
+#### Subnet NSG Associations
+resource "azurerm_subnet_network_security_group_association" "function_assoc" {
+  subnet_id                 = azurerm_subnet.function_subnet.id
+  network_security_group_id = azurerm_network_security_group.function-nsg.id
+}
+
+resource "azurerm_subnet_network_security_group_association" "apim_assoc" {
+  subnet_id                 = azurerm_subnet.apim_subnet.id
+  network_security_group_id = azurerm_network_security_group.apim-nsg.id
+}
+
+resource "azurerm_subnet_network_security_group_association" "db_assoc" {
+  subnet_id                 = azurerm_subnet.db_subnet.id
+  network_security_group_id = azurerm_network_security_group.db-nsg.id
+}
+
+resource "azurerm_subnet_network_security_group_association" "df_assoc" {
+  subnet_id                 = azurerm_subnet.df_subnet.id
+  network_security_group_id = azurerm_network_security_group.df-nsg.id
+}
+
+
+#############################
+#######    Resources   #######
+#############################
+
+#### Managed Identity ####
+
+#### Database ####
+resource "azurerm_user_assigned_identity" "assigned-identity" {
+  name                = "project-consulting-assigned-identity"
+  location            = azurerm_resource_group.rg.location
+  resource_group_name = azurerm_resource_group.rg.name
+}
+
+
+#### APIM ####
+resource "azurerm_api_management" "apim" {
+  name                = "project-consulting-apim"
+  location            = azurerm_resource_group.rg.location
+  resource_group_name = azurerm_resource_group.rg.name
+  publisher_name      = var.apim_publisher_name
+  publisher_email     = var.apim_publisher_email
+  sku_name            = "consumption"
+}
+
+resource "azurerm_storage_account" "storage-account" {
+  name                     = "centellicstorageacc"
+  resource_group_name      = azurerm_resource_group.rg.name
+  location                 = azurerm_resource_group.rg.location
+  account_tier             = "Standard"
+  account_replication_type = "LRS"
+}
+resource "azurerm_mssql_server" "db-server" {
+  name                         = "project-consulting-mssqlserver"
+  resource_group_name          = azurerm_resource_group.rg.name
+  location                     = azurerm_resource_group.rg.location
+  version                      = "12.0"
+  administrator_login          = var.db_server_username
+  administrator_login_password = var.db_server_password
+}
+
+resource "azurerm_mssql_database" "db" {
+  name         = "project-consulting-db"
+  server_id    = azurerm_mssql_server.db-server.id
+  collation    = "SQL_Latin1_General_CP1_CI_AS"
+  license_type = "LicenseIncluded"
+  max_size_gb  = 2
+  sku_name     = "S0"
+  enclave_type = "VBS"
+  depends_on   = [azurerm_key_vault_key.kv-key]
+
+  tags = azurerm_resource_group.rg.tags
+
+  identity {
+    type = "UserAssigned"
+    identity_ids = [
+      azurerm_user_assigned_identity.assigned-identity.id,
+    ]
+  }
+
+  transparent_data_encryption_key_vault_key_id = azurerm_key_vault_key.kv-key.id
+
+  # prevent the possibility of accidental data loss
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+# Azure App Service Plan: Needed for Function App
+resource "azurerm_service_plan" "service-plan" {
+  name                = "project-consulting-service-plan"
+  resource_group_name = azurerm_resource_group.rg.name
+  location            = azurerm_resource_group.rg.location
+  os_type             = "Linux"
+  sku_name            = "B1"
+}
+
+# azure function app
+resource "azurerm_linux_function_app" "function-app" {
+  name                = "project-consulting-function-app"
+  resource_group_name = azurerm_resource_group.rg.name
+  location            = azurerm_resource_group.rg.location
+
+  storage_account_name       = azurerm_storage_account.storage-account.name
+  storage_account_access_key = azurerm_storage_account.storage-account.primary_access_key
+  service_plan_id            = azurerm_service_plan.service-plan.id
+
+  site_config {}
+}
+
+###############################
+#######    Key Vault   ########
+###############################
+
+# Create a key vault with access policies which allow for the
+# current user to get, list, create, delete, update, recover,
+# purge and getRotationPolicy for the key vault key and also
+# add a key vault access policy for the Microsoft Sql Server
+# instance User Managed Identity to get, wrap, and unwrap key(s)
+data "azurerm_client_config" "current" {}
+
+resource "azurerm_key_vault" "kv" {
+  name                        = "project-consulting-kv"
+  location                    = azurerm_resource_group.rg.location
+  resource_group_name         = azurerm_resource_group.rg.name
+  enabled_for_disk_encryption = true
+  tenant_id                   = azurerm_user_assigned_identity.assigned-identity.tenant_id
+  soft_delete_retention_days  = 7
+  purge_protection_enabled    = true
+
+  sku_name = "standard"
+
+  access_policy {
+    tenant_id = data.azurerm_client_config.current.tenant_id
+    object_id = data.azurerm_client_config.current.object_id
+
+    # TODO: to be refined based on the principle of least privilege (check Azure doc)
+    key_permissions = [
+      "Get",
+      "List",
+      "Create",
+      "Delete",
+      "Update",
+      "Recover",
+      "Purge",
+      "GetRotationPolicy"
+    ]
+  }
+
+  access_policy {
+    tenant_id = azurerm_user_assigned_identity.assigned-identity.tenant_id
+    object_id = azurerm_user_assigned_identity.assigned-identity.principal_id
+
+    # TODO: to be refined
+    key_permissions = [
+      "Get",
+      "WrapKey",
+      "UnwrapKey"
+    ]
+  }
+  # temporary disabled 
+  # lifecycle {
+  #   prevent_destroy = true
+  # }
+}
+
+resource "azurerm_key_vault_key" "kv-key" {
+  depends_on = [azurerm_key_vault.kv]
+
+  name         = "keyvault-key"
+  key_vault_id = azurerm_key_vault.kv.id
+  key_type     = "RSA"
+  key_size     = 2048
+
+  key_opts = ["unwrapKey", "wrapKey"]
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}

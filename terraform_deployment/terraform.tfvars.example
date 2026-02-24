@@ -1,0 +1,4 @@
+subscription_id = "unsere_subscription_id"
+keyvault_pw = "Password for KeyVault"
+db_server_password = "Cintellic1234!"
+apim_publisher_email = "xyz@hs-albsig.de"
